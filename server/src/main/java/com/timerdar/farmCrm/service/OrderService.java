@@ -205,7 +205,8 @@ public class OrderService {
 	public String getBills(){
 		StringBuilder sb = new StringBuilder();
 		int totalSumOfDelivery = 0;
-		for (ConsumerWithOrders consumer : getDeliveryData()){
+		List<ConsumerWithOrders> deliveryData = getDeliveryData();
+		for (ConsumerWithOrders consumer : deliveryData){
 			sb.append(consumer.getName()).append("\n");
 			sb.append(consumer.getPhone()).append("\n");
 			sb.append(consumer.getAddress()).append("\n");
@@ -224,8 +225,34 @@ public class OrderService {
 			sb.append("\n");
 			totalSumOfDelivery += s;
 		}
+		sb.append("\n").append(getAnalytics(deliveryData, totalSumOfDelivery));
 		sb.append("\nОбщая сумма доставки: ").append(totalSumOfDelivery).append(" руб. Молодцы! Хорошая работа!");
 		log.info("Получены чеки доставки");
+		return sb.toString();
+	}
+
+	private String getAnalytics(List<ConsumerWithOrders> deliveryData, int totalSumOfDelivery) {
+		StringBuilder sb = new StringBuilder("\nАналитика по доставке:\n");
+		HashMap<String, double[]> productsStats = new HashMap<>();
+		for(ConsumerWithOrders c : deliveryData) {
+			for(OrderWithNameAndWeightable order : c.getOrders()) {
+				String productName = order.getName();
+				double count = order.getCount();
+				double cost = order.getCost();
+				if(productsStats.get(productName) != null) {
+					double[] stat = productsStats.get(productName);
+					stat[0] += count;
+					stat[1] += cost;
+				} else {
+					productsStats.put(productName, new double[] { count, cost});
+				}
+			}
+		}
+		for(String productName : productsStats.keySet()) {
+			double[] stat = productsStats.get(productName);
+			sb.append(productName).append(" | ").append(stat[0]).append(" шт | ").append(stat[1]).append(" руб | ").append(Math.round(stat[1]/totalSumOfDelivery*100)).append("%\n");
+		}
+
 		return sb.toString();
 	}
 
