@@ -38,7 +38,7 @@ public class StickerRenderer {
 	private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
 	private static final Color INK = new Color(28, 24, 22);
-	private static final Color HEADER_INK = new Color(120, 104, 96);
+	private static final Color HEADER_INK = new Color(62, 48, 42);
 
 	private final StickerContacts contacts;
 	private final Font regular;
@@ -80,130 +80,150 @@ public class StickerRenderer {
 
 	private void drawContent(Graphics2D g, int w, int h, Product product, StickerOptions options) {
 		float unit = w / 2560f;
-		int marginX = Math.round(110 * unit);
+		int marginX = Math.round(96 * unit);
 		int contentW = w - marginX * 2;
-
-		int headerBottom = drawHeader(g, Math.round(56 * unit), w, unit);
+		int topPad = Math.round(36 * unit);
+		int bottomPad = Math.round(32 * unit);
+		int minGap = Math.round(18 * unit);
 
 		List<QrSlot> qrs = qrSlots();
 		boolean phone = !contacts.phone().isBlank();
 		int qr = qrPixelSize(unit, contentW, qrs.size());
-		int footerH = footerHeight(g, unit, qr, !qrs.isEmpty(), phone);
-		int footerTop = h - Math.round(48 * unit) - footerH;
+		float phoneSize = 88f * unit;
+		float headerSize = fitHeaderSize(g, w, unit);
+		int headerH = g.getFontMetrics(bold.deriveFont(headerSize)).getHeight();
+		int footerH = footerHeight(g, unit, qr, !qrs.isEmpty(), phone, phoneSize, options, product.isWeighed());
 
-		int middleTop = headerBottom + Math.round(6 * unit);
-		int middleBottom = footerTop - Math.round(10 * unit);
-		int middleH = Math.max(0, middleBottom - middleTop);
+		float fieldSize = 84f * unit;
+		int nameToMeta = Math.round(18 * unit);
+		float nameCap = 230f * unit;
 
-		float priceSize = 150f * unit;
-		float fieldSize = 98f * unit;
-		boolean handwrittenPrice = product.isWeighed();
-		for (int i = 0; i < 14 && fieldSize > 52f * unit; i++) {
-			int meta = metaHeight(g, unit, priceSize, fieldSize, options.withPrice(), handwrittenPrice, options.withWeight());
-			if (middleH - meta >= Math.round(200 * unit)) {
+		for (int i = 0; i < 12; i++) {
+			int meta = metaHeight(g, unit, fieldSize, options);
+			int reserved = topPad + headerH + minGap + nameToMeta + meta + minGap + footerH + bottomPad;
+			int nameRoom = h - reserved;
+			if (nameRoom >= Math.round(150 * unit) || fieldSize <= 56f * unit) {
 				break;
 			}
-			priceSize *= 0.92f;
 			fieldSize *= 0.92f;
+			nameCap *= 0.94f;
 		}
 
-		int nameToMeta = Math.round(22 * unit);
-		int meta = metaHeight(g, unit, priceSize, fieldSize, options.withPrice(), handwrittenPrice, options.withWeight());
-		int nameBudget = Math.max(0, middleH - meta - nameToMeta);
-
-		float nameSize = fitNameSize(g, product.getName(), contentW, nameBudget, unit);
-		if (options.withPrice() && !handwrittenPrice && nameSize + 6f < priceSize) {
-			priceSize = Math.max(70f * unit, nameSize * 0.88f);
-			fieldSize = Math.min(fieldSize, priceSize * 0.72f);
-			meta = metaHeight(g, unit, priceSize, fieldSize, options.withPrice(), false, options.withWeight());
-			nameBudget = Math.max(0, middleH - meta - nameToMeta);
-			nameSize = fitNameSize(g, product.getName(), contentW, nameBudget, unit);
-		}
+		int meta = metaHeight(g, unit, fieldSize, options);
+		int reserved = topPad + headerH + minGap + nameToMeta + meta + minGap + footerH + bottomPad;
+		int nameRoom = Math.max(Math.round(80 * unit), h - reserved);
+		float nameSize = fitNameSize(g, product.getName(), contentW, nameRoom, unit, nameCap);
 
 		Font nameFont = bold.deriveFont(nameSize);
 		List<String> nameLines = wrap(g, product.getName(), nameFont, contentW);
-		int nameBlockH = Math.max(1, nameLines.size()) * g.getFontMetrics(nameFont).getHeight();
-		int stackH = nameBlockH + nameToMeta + meta;
-		int stackTop = middleTop + Math.max(0, (middleH - stackH) / 2);
-		drawCenteredLines(g, nameLines, nameFont, marginX, contentW, stackTop);
-		drawMeta(g, stackTop + nameBlockH + nameToMeta, w, unit, product, options, priceSize, fieldSize);
-		drawFooter(g, footerTop, w, contentW, unit, qr, qrs, phone);
+		int nameH = Math.max(1, nameLines.size()) * g.getFontMetrics(nameFont).getHeight();
+
+		int footerTop = h - bottomPad - footerH;
+		int regionTop = topPad + headerH + minGap;
+		int regionBottom = footerTop - minGap;
+		int infoH = nameH + (meta > 0 ? nameToMeta + meta : 0);
+		int slack = Math.max(0, regionBottom - regionTop - infoH);
+		int infoTop = regionTop + slack / 3;
+
+		drawHeader(g, topPad, w, headerSize);
+		drawCenteredLines(g, nameLines, nameFont, marginX, contentW, infoTop);
+		if (meta > 0) {
+			drawMeta(g, infoTop + nameH + nameToMeta, w, unit, options, fieldSize);
+		}
+		drawFooter(g, footerTop, w, contentW, unit, qr, qrs, phone, phoneSize, product, options);
 	}
 
-	private int drawHeader(Graphics2D g, int y, int width, float unit) {
-		float size = 46f * unit;
-		Font font = regular.deriveFont(size);
-		int maxW = (int) (width * 0.9);
+	private float fitHeaderSize(Graphics2D g, int width, float unit) {
+		float size = 86f * unit;
+		int maxW = (int) (width * 0.92);
+		Font font = bold.deriveFont(size);
 		FontMetrics fm = g.getFontMetrics(font);
-		while (fm.stringWidth(HEADER) > maxW && size > 28f * unit) {
+		while (fm.stringWidth(HEADER) > maxW && size > 52f * unit) {
 			size -= 1f;
-			font = regular.deriveFont(size);
+			font = bold.deriveFont(size);
 			fm = g.getFontMetrics(font);
 		}
+		return size;
+	}
+
+	private int drawHeader(Graphics2D g, int y, int width, float size) {
+		Font font = bold.deriveFont(size);
 		g.setFont(font);
 		g.setColor(HEADER_INK);
+		FontMetrics fm = g.getFontMetrics();
 		int x = (width - fm.stringWidth(HEADER)) / 2;
 		g.drawString(HEADER, x, y + fm.getAscent());
 		return y + fm.getHeight();
 	}
 
-	private void drawMeta(Graphics2D g, int y, int width, float unit, Product product, StickerOptions options,
-						  float priceSize, float fieldSize) {
-		boolean handwrittenPrice = product.isWeighed();
-		Font fieldFont = bold.deriveFont(fieldSize);
-		BlankRow row = blankRow(g, fieldFont, width, unit, options.withPrice() && handwrittenPrice, options.withWeight());
-		if (options.withPrice()) {
-			if (handwrittenPrice) {
-				y = drawBlankField(g, fieldFont, y, unit, "Сумма", "руб", row);
-			} else {
-				Font font = bold.deriveFont(priceSize);
-				y = drawCenteredLines(g, List.of(priceText(product)), font, 0, width, y);
-			}
-			y += Math.round(16 * unit);
-		}
-		if (options.withWeight()) {
-			y = drawBlankField(g, fieldFont, y, unit, "Вес", "кг", row);
-			y += Math.round(14 * unit);
-		}
+	private void drawMeta(Graphics2D g, int y, int width, float unit, StickerOptions options, float fieldSize) {
 		if (options.withDate()) {
 			Font dateFont = bold.deriveFont(fieldSize * 0.92f);
 			drawCenteredLines(g, List.of(dateText(options.date())), dateFont, 0, width, y);
 		}
 	}
 
-	private int metaHeight(Graphics2D g, float unit, float priceSize, float fieldSize,
-						   boolean price, boolean handwrittenPrice, boolean weight) {
-		int height = 0;
-		if (price) {
-			float size = handwrittenPrice ? fieldSize : priceSize;
-			height += g.getFontMetrics(bold.deriveFont(size)).getHeight();
-			height += Math.round(16 * unit);
+	private int metaHeight(Graphics2D g, float unit, float fieldSize, StickerOptions options) {
+		if (!options.withDate()) {
+			return 0;
 		}
-		if (weight) {
-			height += g.getFontMetrics(bold.deriveFont(fieldSize)).getHeight();
-			height += Math.round(14 * unit);
-		}
-		height += g.getFontMetrics(bold.deriveFont(fieldSize * 0.92f)).getHeight();
-		return height;
+		return g.getFontMetrics(bold.deriveFont(fieldSize * 0.92f)).getHeight();
 	}
 
-	private BlankRow blankRow(Graphics2D g, Font font, int canvasW, float unit, boolean price, boolean weight) {
+	private boolean hasBlankFields(StickerOptions options) {
+		return options.withPrice() || options.withWeight();
+	}
+
+	private float blankFieldSize(Graphics2D g, float unit, int columnH, StickerOptions options, boolean handwrittenPrice) {
+		if (!hasBlankFields(options) || columnH <= 0) {
+			return 0f;
+		}
+		float size = 136f * unit;
+		while (size > 78f * unit && blankFieldsHeight(g, unit, size, options, handwrittenPrice) > columnH) {
+			size *= 0.94f;
+		}
+		return size;
+	}
+
+	private int blankFieldsHeight(Graphics2D g, float unit, float size, StickerOptions options, boolean handwrittenPrice) {
+		int rows = 0;
+		if (options.withPrice()) {
+			rows++;
+		}
+		if (options.withWeight()) {
+			rows++;
+		}
+		if (rows == 0) {
+			return 0;
+		}
+		int rowH = g.getFontMetrics(bold.deriveFont(size)).getHeight();
+		int gap = Math.round(18 * unit);
+		return rows * rowH + (rows - 1) * gap;
+	}
+
+	private BlankRow blankRow(Graphics2D g, Font font, int columnX, int columnW, float unit, boolean price, boolean weight) {
 		g.setFont(font);
 		FontMetrics fm = g.getFontMetrics();
 		int labelW = 0;
 		int unitW = 0;
 		if (price) {
-			labelW = Math.max(labelW, fm.stringWidth("Цена"));
+			labelW = Math.max(labelW, fm.stringWidth("Сумма"));
 			unitW = Math.max(unitW, fm.stringWidth("руб"));
 		}
 		if (weight) {
 			labelW = Math.max(labelW, fm.stringWidth("Вес"));
 			unitW = Math.max(unitW, fm.stringWidth("кг"));
 		}
-		int gap = Math.round(18 * unit);
-		int lineW = Math.round(canvasW * 0.38f);
+		int gap = Math.round(14 * unit);
+		int lineW = Math.round(340 * unit);
 		int total = labelW + gap + lineW + gap + unitW;
-		return new BlankRow((canvasW - total) / 2, labelW, gap, lineW);
+		int minLine = Math.round(120 * unit);
+		while (total > columnW && lineW > minLine) {
+			lineW -= Math.round(8 * unit);
+			total = labelW + gap + lineW + gap + unitW;
+		}
+		int x = columnX + Math.max(0, (columnW - total) / 2);
+		return new BlankRow(x, labelW, gap, lineW);
 	}
 
 	private int drawBlankField(Graphics2D g, Font font, int y, float unit, String label, String unitText, BlankRow row) {
@@ -228,68 +248,135 @@ public class StickerRenderer {
 	}
 
 	private void drawFooter(Graphics2D g, int top, int canvasW, int contentW, float unit, int qrSize,
-							List<QrSlot> qrs, boolean phone) {
-		int y = top;
-		if (!qrs.isEmpty()) {
-			int gap = Math.round(qrs.size() == 1 ? 0 : 80 * unit);
-			int rowW = qrSize * qrs.size() + gap * (qrs.size() - 1);
-			int x = (canvasW - rowW) / 2;
-			Font captionFont = regular.deriveFont(34f * unit);
-			FontMetrics captionFm = g.getFontMetrics(captionFont);
-			for (QrSlot slot : qrs) {
-				drawQr(g, slot.link(), x, y, qrSize);
-				g.setFont(captionFont);
-				g.setColor(INK);
-				int captionX = x + (qrSize - captionFm.stringWidth(slot.caption())) / 2;
-				g.drawString(slot.caption(), captionX, y + qrSize + Math.round(6 * unit) + captionFm.getAscent());
-				x += qrSize + gap;
+							List<QrSlot> qrs, boolean phone, float phoneSize, Product product, StickerOptions options) {
+		int side = Math.round(44 * unit);
+		int captionGap = Math.round(6 * unit);
+		boolean handwrittenPrice = product.isWeighed();
+		float blankSize = blankFieldSize(g, unit, qrSize, options, handwrittenPrice);
+		Font captionFont = bold.deriveFont(68f * unit);
+		FontMetrics captionFm = g.getFontMetrics(captionFont);
+		PhoneLine phoneLine = phoneLine(g, canvasW, contentW, unit, qrSize, side, qrs.size(), phone, phoneSize);
+
+		int textTop = qrs.isEmpty() ? top : top + qrSize + captionGap;
+		int baseline = textTop + Math.max(captionFm.getAscent(), phoneLine == null ? 0 : phoneLine.metrics().getAscent());
+
+		if (qrs.size() >= 2) {
+			int[] xs = {side, canvasW - side - qrSize};
+			for (int i = 0; i < 2; i++) {
+				drawQr(g, qrs.get(i).link(), xs[i], top, qrSize);
+				drawCaption(g, captionFont, captionFm, qrs.get(i).caption(), xs[i], qrSize, baseline, canvasW, unit);
 			}
-			y += qrSize + Math.round(6 * unit) + captionFm.getHeight();
-			y += Math.round(12 * unit);
+			drawBlankFields(g, top, xs[0] + qrSize, xs[1] - (xs[0] + qrSize), qrSize, unit, blankSize, product, options, handwrittenPrice);
+		} else if (qrs.size() == 1) {
+			int x = (canvasW - qrSize) / 2;
+			drawQr(g, qrs.get(0).link(), x, top, qrSize);
+			drawCaption(g, captionFont, captionFm, qrs.get(0).caption(), x, qrSize, baseline, canvasW, unit);
+			drawBlankFields(g, top, marginOf(canvasW), canvasW - marginOf(canvasW) * 2, qrSize, unit, blankSize, product, options, handwrittenPrice);
+		} else {
+			drawBlankFields(g, top, marginOf(canvasW), canvasW - marginOf(canvasW) * 2, qrSize, unit, blankSize, product, options, handwrittenPrice);
 		}
-		if (phone) {
-			Font phoneFont = bold.deriveFont(54f * unit);
-			int maxW = (int) (contentW * 0.92);
-			FontMetrics fm = g.getFontMetrics(phoneFont);
-			float size = 54f * unit;
-			while (fm.stringWidth(contacts.phone()) > maxW && size > 28f * unit) {
-				size -= 1f;
-				phoneFont = bold.deriveFont(size);
-				fm = g.getFontMetrics(phoneFont);
-			}
-			drawCenteredLines(g, List.of(contacts.phone()), phoneFont, 0, canvasW, y);
+
+		if (phoneLine != null) {
+			g.setFont(phoneLine.font());
+			g.setColor(INK);
+			String text = phoneText();
+			int x = (canvasW - phoneLine.metrics().stringWidth(text)) / 2;
+			g.drawString(text, x, baseline);
 		}
 	}
 
-	private int footerHeight(Graphics2D g, float unit, int qrSize, boolean qr, boolean phone) {
-		int height = 0;
-		if (qr) {
-			FontMetrics captionFm = g.getFontMetrics(regular.deriveFont(34f * unit));
-			height += qrSize + Math.round(6 * unit) + captionFm.getHeight();
+	private int marginOf(int canvasW) {
+		return Math.round(canvasW * 0.08f);
+	}
+
+	private void drawBlankFields(Graphics2D g, int top, int columnX, int columnW, int columnH, float unit,
+								 float blankSize, Product product, StickerOptions options, boolean handwrittenPrice) {
+		if (blankSize <= 0f || columnW <= 0 || !hasBlankFields(options)) {
+			return;
 		}
-		if (phone) {
-			if (qr) {
-				height += Math.round(12 * unit);
-			}
-			height += g.getFontMetrics(bold.deriveFont(54f * unit)).getHeight();
+		Font font = bold.deriveFont(blankSize);
+		int rowH = g.getFontMetrics(font).getHeight();
+		int gap = Math.round(18 * unit);
+		int sumY = top + Math.max(0, (columnH - (rowH * 2 + gap)) / 2);
+		int weightY = sumY + rowH + gap;
+		boolean sum = options.withPrice() && handwrittenPrice;
+		boolean printed = options.withPrice() && !handwrittenPrice;
+		boolean weight = options.withWeight();
+		if (sum) {
+			BlankRow row = blankRow(g, font, columnX, columnW, unit, true, weight);
+			drawBlankField(g, font, sumY, unit, "Сумма", "руб", row);
+		} else if (printed) {
+			drawCenteredLines(g, List.of(priceText(product)), font, columnX, columnW, sumY);
 		}
-		return height;
+		if (weight) {
+			BlankRow row = blankRow(g, font, columnX, columnW, unit, sum, true);
+			drawBlankField(g, font, weightY, unit, "Вес", "кг", row);
+		}
+	}
+
+	private void drawCaption(Graphics2D g, Font font, FontMetrics fm, String caption, int qrX, int qrSize,
+							 int baseline, int canvasW, float unit) {
+		g.setFont(font);
+		g.setColor(INK);
+		int width = fm.stringWidth(caption);
+		int x = qrX + (qrSize - width) / 2;
+		int pad = Math.round(8 * unit);
+		x = Math.max(pad, Math.min(x, canvasW - width - pad));
+		g.drawString(caption, x, baseline);
+	}
+
+	private PhoneLine phoneLine(Graphics2D g, int canvasW, int contentW, float unit, int qrSize, int side,
+								int qrCount, boolean phone, float phoneSize) {
+		if (!phone) {
+			return null;
+		}
+		float size = phoneSize;
+		Font font = bold.deriveFont(size);
+		int maxW = qrCount >= 2
+				? canvasW - 2 * (side + qrSize + Math.round(28 * unit))
+				: (int) (contentW * 0.92);
+		FontMetrics fm = g.getFontMetrics(font);
+		String text = phoneText();
+		while (fm.stringWidth(text) > maxW && size > 36f * unit) {
+			size -= 1f;
+			font = bold.deriveFont(size);
+			fm = g.getFontMetrics(font);
+		}
+		return new PhoneLine(font, fm);
+	}
+
+	private String phoneText() {
+		return "WhatsApp: " + contacts.phone();
+	}
+
+	private int footerHeight(Graphics2D g, float unit, int qrSize, boolean qr, boolean phone, float phoneSize,
+							 StickerOptions options, boolean handwrittenPrice) {
+		FontMetrics captionFm = g.getFontMetrics(bold.deriveFont(68f * unit));
+		FontMetrics phoneFm = g.getFontMetrics(bold.deriveFont(phoneSize));
+		int captionGap = Math.round(6 * unit);
+		int fieldsH = blankFieldsHeight(g, unit, blankFieldSize(g, unit, qrSize, options, handwrittenPrice), options, handwrittenPrice);
+		int column = Math.max(qr ? qrSize : 0, fieldsH);
+		int textH = 0;
+		if (qr || phone) {
+			textH = captionGap + Math.max(qr ? captionFm.getHeight() : 0, phone ? phoneFm.getHeight() : 0);
+		}
+		return column + textH;
 	}
 
 	private int qrPixelSize(float unit, int contentW, int count) {
 		if (count <= 0) {
 			return 0;
 		}
-		int byHeight = Math.round(400 * unit);
-		int gap = count == 1 ? 0 : Math.round(80 * unit);
+		int byHeight = Math.round(490 * unit);
+		int gap = count == 1 ? 0 : Math.round(72 * unit);
 		int byWidth = (contentW - gap * (count - 1)) / count;
-		return Math.max(Math.round(120 * unit), Math.min(byHeight, byWidth));
+		return Math.max(Math.round(140 * unit), Math.min(byHeight, byWidth));
 	}
 
 	private List<QrSlot> qrSlots() {
 		List<QrSlot> slots = new ArrayList<>(2);
 		if (!contacts.vkUrl().isBlank()) {
-			slots.add(new QrSlot("ВК", contacts.vkUrl()));
+			slots.add(new QrSlot("VK", contacts.vkUrl()));
 		}
 		if (!contacts.telegramUrl().isBlank()) {
 			slots.add(new QrSlot("Telegram", contacts.telegramUrl()));
@@ -323,12 +410,12 @@ public class StickerRenderer {
 		}
 	}
 
-	private float fitNameSize(Graphics2D g, String name, int maxWidth, int maxHeight, float unit) {
-		float min = 42f * unit;
+	private float fitNameSize(Graphics2D g, String name, int maxWidth, int maxHeight, float unit, float cap) {
+		float min = 48f * unit;
 		if (maxHeight <= 0) {
 			return min;
 		}
-		float size = Math.min(460f * unit, Math.max(min, maxHeight * 0.78f));
+		float size = Math.min(cap, Math.max(min, maxHeight * 0.72f));
 		while (size > min) {
 			Font font = bold.deriveFont(size);
 			List<String> lines = wrap(g, name, font, maxWidth);
@@ -436,6 +523,9 @@ public class StickerRenderer {
 	}
 
 	private record QrSlot(String caption, String link) {
+	}
+
+	private record PhoneLine(Font font, FontMetrics metrics) {
 	}
 
 	private record BlankRow(int x, int labelW, int gap, int lineW) {
