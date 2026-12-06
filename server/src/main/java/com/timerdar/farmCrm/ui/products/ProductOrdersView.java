@@ -10,9 +10,8 @@ import com.timerdar.farmCrm.model.Product;
 import com.timerdar.farmCrm.service.ConsumerService;
 import com.timerdar.farmCrm.service.OrderService;
 import com.timerdar.farmCrm.service.ProductService;
-import com.timerdar.farmCrm.ui.components.OrderComponent;
 import com.timerdar.farmCrm.ui.OrdersListView;
-import com.timerdar.farmCrm.ui.consumers.ConsumersView;
+import com.timerdar.farmCrm.ui.print.StickerPrintDialog;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -38,12 +37,15 @@ public class ProductOrdersView extends OrdersListView {
 
 	private final ProductService productService;
 	private final ConsumerService consumerService;
+	private final StickerPrintDialog stickerPrintDialog;
 
 	@Autowired
-	public ProductOrdersView(OrderService orderService, ProductService productService, ConsumerService consumerService){
+	public ProductOrdersView(OrderService orderService, ProductService productService, ConsumerService consumerService,
+							 StickerPrintDialog stickerPrintDialog){
 		super(orderService);
 		this.productService = productService;
 		this.consumerService = consumerService;
+		this.stickerPrintDialog = stickerPrintDialog;
 	}
 
 	@Override
@@ -120,6 +122,25 @@ public class ProductOrdersView extends OrdersListView {
 		});
 		delete.addClickListener(e -> dialog.open());
 
+		Button printSticker = new Button(new Icon(VaadinIcon.PRINT), e -> {
+			if (name.getValue() == null || name.getValue().isBlank()) {
+				Notification.show("Укажите название");
+				return;
+			}
+			double manufacturedValue = createdCount.getValue() == null ? product.getCreatedCount() : createdCount.getValue();
+			int manufactured = (int) Math.round(manufacturedValue);
+			int suggestedCopies = manufactured > 0 ? manufactured : Math.max(product.getOrderedCount(), 1);
+			double costValue = cost.getValue() == null ? product.getCost() : cost.getValue();
+			Product snapshot = new Product(
+					product.getId(),
+					name.getValue().trim(),
+					(int) Math.round(costValue),
+					product.isWeighed(),
+					manufactured
+			);
+			stickerPrintDialog.open(snapshot, suggestedCopies);
+		});
+		printSticker.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
 		buttons.add(saveData, cancelData);
 		buttons.setVisible(false);
@@ -127,8 +148,7 @@ public class ProductOrdersView extends OrdersListView {
 		card.add(name, 3);
 		card.add(cost, createdCount, orderedCount);
 		card.setRowSpacing("30px");
-		card.add(buttons, edit);
-		card.add(delete);
+		card.add(buttons, edit, printSticker, delete);
 
 		card.setResponsiveSteps(
 				new FormLayout.ResponsiveStep("0", 1),

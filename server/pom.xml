@@ -105,6 +105,11 @@
             <artifactId>vaadin-spring-boot-starter</artifactId>
             <version>24.8.0</version>
         </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
 
 	</dependencies>
 
