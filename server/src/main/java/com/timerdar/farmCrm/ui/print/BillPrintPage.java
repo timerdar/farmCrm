@@ -11,9 +11,8 @@ public final class BillPrintPage {
 	static final double STAPLE_MM = 14;
 
 	private static final double SIDE_MM = 3;
-	private static final int FONT_PT = 22;
-	private static final double LINE_MM = 6.6;
-	private static final int CHARS_PER_LINE = 26;
+	private static final int FONT_PT = 20;
+	private static final double LINE_HEIGHT = 1.25;
 
 	/** Две пустые строки подряд. Одна пустая строка остаётся отступом внутри чека. */
 	private static final Pattern PAGE_BREAK = Pattern.compile("(?:\\n[ \\t]*){2,}\\n");
@@ -42,13 +41,20 @@ public final class BillPrintPage {
 			pages = List.of("");
 		}
 		String width = mm(StickerFormat.WIDTH_MM);
-		String height = mm(pageHeight(pages));
 		String staple = mm(STAPLE_MM);
 		String side = mm(SIDE_MM);
 
+		StringBuilder pageCss = new StringBuilder();
 		StringBuilder body = new StringBuilder(pages.size() * 128);
-		for (String page : pages) {
-			body.append("<div class=\"bill\">").append(escape(page)).append("</div>\n");
+		for (int i = 0; i < pages.size(); i++) {
+			String name = "sheet" + i;
+			String height = mm(pageHeight(pages.get(i)));
+			pageCss.append("  @page ").append(name)
+					.append(" { size: ").append(width).append(' ').append(height).append("; margin: 0; }\n");
+			pageCss.append("  .").append(name)
+					.append(" { page: ").append(name).append("; height: ").append(height).append("; }\n");
+			body.append("<div class=\"bill ").append(name).append("\">")
+					.append(escape(pages.get(i))).append("</div>\n");
 		}
 
 		return """
@@ -58,20 +64,19 @@ public final class BillPrintPage {
 				<meta charset="utf-8">
 				<title>Чеки доставки</title>
 				<style>
-				  @page { size: %s %s; margin: 0; }
+				%s
 				  html, body { margin: 0; padding: 0; }
 				  .bill {
 				    box-sizing: border-box;
 				    width: %s;
-				    height: %s;
-				    padding: %s %s 3mm;
+				    padding: %s %s 4mm;
 				    overflow: hidden;
 				    white-space: pre-wrap;
 				    overflow-wrap: anywhere;
 				    word-break: break-word;
 				    font: %dpt/1.25 Arial, "DejaVu Sans", sans-serif;
 				    color: #111;
-				    border-bottom: 0.6mm solid #000;
+				    border-top: 0.6mm solid #000;
 				    break-after: page;
 				    page-break-after: always;
 				  }
@@ -93,28 +98,35 @@ public final class BillPrintPage {
 				</style>
 				</head>
 				<body>
-				<p class="hint">Листов: %d. Ширина %s, как у наклеек. В диалоге печати выберите этот размер бумаги и масштаб 100%%. Сверху каждого листа оставлено пустое поле для скрепки.</p>
+				<p class="hint">Листов: %d. Ширина %s, как у наклеек. Высота каждого листа подстраивается под текст. В диалоге печати оставьте масштаб 100%%. Сверху каждого листа — черта и пустое поле для скрепки.</p>
 				%s
 				<script>window.addEventListener('load', function () { window.print(); });</script>
 				</body>
 				</html>
-				""".formatted(width, height, width, height, staple, side, FONT_PT, pages.size(), width, body);
+				""".formatted(pageCss, width, staple, side, FONT_PT, pages.size(), width, body);
 	}
 
-	static double pageHeight(List<String> pages) {
-		int maxLines = 1;
-		for (String page : pages) {
-			maxLines = Math.max(maxLines, visualLines(page));
-		}
-		double height = STAPLE_MM + 4 + maxLines * LINE_MM;
+	static double pageHeight(String page) {
+		double height = STAPLE_MM + 8 + visualLines(page) * lineMm();
 		return Math.max(StickerFormat.HEIGHT_MM, Math.ceil(height));
 	}
 
+	private static double lineMm() {
+		return FONT_PT * LINE_HEIGHT * 25.4 / 72.0;
+	}
+
+	private static int charsPerLine() {
+		double contentMm = StickerFormat.WIDTH_MM - SIDE_MM * 2;
+		double charMm = FONT_PT * (25.4 / 72.0) * 0.62;
+		return Math.max(10, (int) Math.floor(contentMm / charMm));
+	}
+
 	private static int visualLines(String block) {
+		int perLine = charsPerLine();
 		int lines = 0;
 		for (String line : block.split("\n", -1)) {
 			int length = Math.max(1, line.length());
-			lines += (length + CHARS_PER_LINE - 1) / CHARS_PER_LINE;
+			lines += (length + perLine - 1) / perLine;
 		}
 		return Math.max(1, lines);
 	}
