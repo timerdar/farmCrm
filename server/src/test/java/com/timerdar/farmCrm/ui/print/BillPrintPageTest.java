@@ -54,16 +54,30 @@ class BillPrintPageTest {
 	void printPageUsesStickerWidthAndOneSheetPerCustomer() {
 		String html = BillPrintPage.html("Анна\nХлеб 1 шт 40 руб\n\n\nБорис\nСыр 1 шт 80 руб");
 
-		assertTrue(html.contains("@page { size: 90mm"));
+		assertTrue(html.contains("@page sheet0 { size: 90mm"));
+		assertTrue(html.contains("@page sheet1 { size: 90mm"));
 		assertTrue(html.contains("width: 90mm"));
 		assertTrue(html.contains("padding: " + (int) BillPrintPage.STAPLE_MM + "mm"));
 		assertTrue(html.contains("white-space: pre-wrap"));
-		assertTrue(html.contains("border-bottom: 0.6mm solid #000"));
+		assertTrue(html.contains("border-top: 0.6mm solid #000"));
 		assertTrue(html.contains("window.print()"));
-		assertEquals(2, html.split("<div class=\"bill\">", -1).length - 1);
+		assertEquals(2, html.split("class=\"bill ", -1).length - 1);
 		assertTrue(html.contains("Анна"));
 		assertTrue(html.contains("Борис"));
 		assertFalse(html.contains("<script>Анна"));
+	}
+
+	@Test
+	void longBillGrowsBeyondTheMinimumSheet() {
+		StringBuilder text = new StringBuilder("Короткий\nХлеб 1 шт 40 руб\n\n\nДлинный\n");
+		for (int i = 0; i < 15; i++) {
+			text.append("Домашний творог из цельного молока ").append(i).append(" 0.5 кг 2 шт 350 руб\n");
+		}
+
+		String html = BillPrintPage.html(text.toString());
+
+		assertTrue(html.contains("@page sheet0 { size: 90mm " + (int) StickerFormat.HEIGHT_MM + "mm;"));
+		assertFalse(html.contains("@page sheet1 { size: 90mm " + (int) StickerFormat.HEIGHT_MM + "mm;"));
 	}
 
 	@Test
