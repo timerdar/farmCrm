@@ -11,7 +11,7 @@ public final class BillPrintPage {
 	static final double STAPLE_MM = 14;
 
 	private static final double SIDE_MM = 3;
-	private static final int FONT_PT = 14;
+	private static final int FONT_PT = 22;
 	private static final double LINE_MM = 6.6;
 	private static final int CHARS_PER_LINE = 26;
 
@@ -71,6 +71,7 @@ public final class BillPrintPage {
 				    word-break: break-word;
 				    font: %dpt/1.25 Arial, "DejaVu Sans", sans-serif;
 				    color: #111;
+				    border-bottom: 0.6mm solid #000;
 				    break-after: page;
 				    page-break-after: always;
 				  }
