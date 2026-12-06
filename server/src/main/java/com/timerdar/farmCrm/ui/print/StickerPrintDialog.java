@@ -39,8 +39,11 @@ public class StickerPrintDialog {
 		dialog.setMaxHeight("92vh");
 
 		Checkbox withPrice = new Checkbox("Стоимость", true);
-		Checkbox withWeight = new Checkbox("Поле для веса", true);
+		Checkbox withWeight = new Checkbox("Поле для веса", false);
 		Checkbox withDate = new Checkbox("Дата", false);
+
+		withWeight.setVisible(product.isWeighed());
+		withWeight.setValue(product.isWeighed());
 
 		DatePicker date = new DatePicker("Дата");
 		date.setLocale(Locale.forLanguageTag("ru-RU"));

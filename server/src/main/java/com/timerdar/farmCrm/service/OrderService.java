@@ -207,9 +207,9 @@ public class OrderService {
 		int totalSumOfDelivery = 0;
 		List<ConsumerWithOrders> deliveryData = getDeliveryData();
 		for (ConsumerWithOrders consumer : deliveryData){
-			sb.append(consumer.getName()).append("\n");
+			sb.append(consumer.getName()).append("\n\n");
 			sb.append(consumer.getPhone()).append("\n");
-			sb.append(consumer.getAddress()).append("\n");
+			sb.append(consumer.getAddress()).append("\n\n");
 
 			StringBuilder ordersSb = new StringBuilder();
 			int s = 0;
@@ -221,8 +221,8 @@ public class OrderService {
 				ordersSb.append(order.getCount()).append(" шт ").append(order.getCost()).append(" руб\n");
 			}
 			sb.append(ordersSb);
-			sb.append("Сумма заказа: ").append(s).append(" 	руб.\n");
-			sb.append("\n");
+			sb.append("\nСумма заказа: ").append(s).append(" руб.\n");
+			sb.append("\n\n");
 			totalSumOfDelivery += s;
 		}
 		sb.append("\n").append(getAnalytics(deliveryData, totalSumOfDelivery));

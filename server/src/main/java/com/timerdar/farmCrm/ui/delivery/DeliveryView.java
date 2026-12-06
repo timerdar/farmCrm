@@ -7,6 +7,7 @@ import com.timerdar.farmCrm.service.ConsumerService;
 import com.timerdar.farmCrm.service.OrderService;
 import com.timerdar.farmCrm.ui.MainView;
 import com.timerdar.farmCrm.ui.components.ConsumerWithOrdersComponent;
+import com.timerdar.farmCrm.ui.print.BillPrintStore;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Text;
 import com.vaadin.flow.component.UI;
@@ -15,6 +16,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.details.Details;
 import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.dataview.GridListDataView;
 import com.vaadin.flow.component.grid.dnd.GridDropLocation;
@@ -29,6 +31,7 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.VaadinServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
@@ -45,13 +48,15 @@ public class DeliveryView extends VerticalLayout {
 
 	private final OrderService orderService;
 	private final ConsumerService consumerService;
+	private final BillPrintStore billPrintStore;
 
 	private DeliveryStop draggedItem;
 
 	@Autowired
-	public DeliveryView(OrderService orderService, ConsumerService consumerService){
+	public DeliveryView(OrderService orderService, ConsumerService consumerService, BillPrintStore billPrintStore){
 		this.orderService = orderService;
 		this.consumerService = consumerService;
+		this.billPrintStore = billPrintStore;
 
 		setAlignItems(Alignment.CENTER);
 		setSpacing(false);
@@ -124,10 +129,31 @@ public class DeliveryView extends VerticalLayout {
 				)
 		);
 
+		Button print = new Button(new Icon(VaadinIcon.PRINT), e -> openBillPrint(textArea.getValue()));
+		print.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+		print.setAriaLabel("Печать");
+		print.setTooltipText("Печать");
+
 		Button close = new Button(new Icon(VaadinIcon.CLOSE), e -> copyDialog.close());
+		close.setAriaLabel("Закрыть");
+
+		HorizontalLayout actions = new HorizontalLayout(print, close);
+		actions.setPadding(false);
+		actions.setSpacing(true);
+		actions.setAlignItems(Alignment.CENTER);
 
 		layout.add(textArea);
-		copyDialog.add(layout, close);
+		copyDialog.add(layout, actions);
+	}
+
+	private void openBillPrint(String text) {
+		if (text == null || text.isBlank()) {
+			Notification.show("Нет текста для печати");
+			return;
+		}
+		String token = billPrintStore.put(text);
+		String context = VaadinServletRequest.getCurrent().getContextPath();
+		UI.getCurrent().getPage().open(context + "/bills/print/" + token, "_blank");
 	}
 
 	private Button getSummaryButton(){
