@@ -58,6 +58,7 @@ class BillPrintPageTest {
 		assertTrue(html.contains("width: 90mm"));
 		assertTrue(html.contains("padding: " + (int) BillPrintPage.STAPLE_MM + "mm"));
 		assertTrue(html.contains("white-space: pre-wrap"));
+		assertTrue(html.contains("border-bottom: 0.6mm solid #000"));
 		assertTrue(html.contains("window.print()"));
 		assertEquals(2, html.split("<div class=\"bill\">", -1).length - 1);
 		assertTrue(html.contains("Анна"));
