@@ -296,8 +296,8 @@ public class StickerRenderer {
 		Font font = bold.deriveFont(blankSize);
 		int rowH = g.getFontMetrics(font).getHeight();
 		int gap = Math.round(18 * unit);
-		int sumY = top + Math.max(0, (columnH - (rowH * 2 + gap)) / 2);
-		int weightY = sumY + rowH + gap;
+		int weightY = top + Math.max(0, (columnH - (rowH * 2 + gap)) / 2);
+		int sumY = weightY + rowH + gap;
 		boolean sum = options.withPrice() && handwrittenPrice;
 		boolean printed = options.withPrice() && !handwrittenPrice;
 		boolean weight = options.withWeight();
