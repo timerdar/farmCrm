@@ -205,28 +205,25 @@ public class StickerRenderer {
 		g.setFont(font);
 		FontMetrics fm = g.getFontMetrics();
 		int labelW = 0;
-		int unitW = 0;
 		if (price) {
 			labelW = Math.max(labelW, fm.stringWidth("Сумма"));
-			unitW = Math.max(unitW, fm.stringWidth("руб"));
 		}
 		if (weight) {
 			labelW = Math.max(labelW, fm.stringWidth("Вес"));
-			unitW = Math.max(unitW, fm.stringWidth("кг"));
 		}
 		int gap = Math.round(14 * unit);
-		int lineW = Math.round(340 * unit);
-		int total = labelW + gap + lineW + gap + unitW;
+		int lineW = Math.round(620 * unit);
+		int total = labelW + gap + lineW;
 		int minLine = Math.round(120 * unit);
 		while (total > columnW && lineW > minLine) {
 			lineW -= Math.round(8 * unit);
-			total = labelW + gap + lineW + gap + unitW;
+			total = labelW + gap + lineW;
 		}
 		int x = columnX + Math.max(0, (columnW - total) / 2);
 		return new BlankRow(x, labelW, gap, lineW);
 	}
 
-	private int drawBlankField(Graphics2D g, Font font, int y, float unit, String label, String unitText, BlankRow row) {
+	private int drawBlankField(Graphics2D g, Font font, int y, float unit, String label, BlankRow row) {
 		g.setFont(font);
 		g.setColor(INK);
 		FontMetrics fm = g.getFontMetrics();
@@ -236,7 +233,6 @@ public class StickerRenderer {
 		int lineY = baseline + Math.round(5 * unit);
 		g.setStroke(new BasicStroke(Math.max(2.5f, 3.4f * unit), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.drawLine(lineLeft, lineY, lineLeft + row.lineW(), lineY);
-		g.drawString(unitText, lineLeft + row.lineW() + row.gap(), baseline);
 		return y + fm.getHeight();
 	}
 
@@ -249,7 +245,7 @@ public class StickerRenderer {
 
 	private void drawFooter(Graphics2D g, int top, int canvasW, int contentW, float unit, int qrSize,
 							List<QrSlot> qrs, boolean phone, float phoneSize, Product product, StickerOptions options) {
-		int side = Math.round(44 * unit);
+		int side = Math.round(168 * unit);
 		int captionGap = Math.round(6 * unit);
 		boolean handwrittenPrice = product.isWeighed();
 		float blankSize = blankFieldSize(g, unit, qrSize, options, handwrittenPrice);
@@ -266,7 +262,10 @@ public class StickerRenderer {
 				drawQr(g, qrs.get(i).link(), xs[i], top, qrSize);
 				drawCaption(g, captionFont, captionFm, qrs.get(i).caption(), xs[i], qrSize, baseline, canvasW, unit);
 			}
-			drawBlankFields(g, top, xs[0] + qrSize, xs[1] - (xs[0] + qrSize), qrSize, unit, blankSize, product, options, handwrittenPrice);
+			int gutter = Math.round(40 * unit);
+			int columnX = xs[0] + qrSize + gutter;
+			int columnW = xs[1] - gutter - columnX;
+			drawBlankFields(g, top, columnX, columnW, qrSize, unit, blankSize, product, options, handwrittenPrice);
 		} else if (qrs.size() == 1) {
 			int x = (canvasW - qrSize) / 2;
 			drawQr(g, qrs.get(0).link(), x, top, qrSize);
@@ -304,13 +303,13 @@ public class StickerRenderer {
 		boolean weight = options.withWeight();
 		if (sum) {
 			BlankRow row = blankRow(g, font, columnX, columnW, unit, true, weight);
-			drawBlankField(g, font, sumY, unit, "Сумма", "руб", row);
+			drawBlankField(g, font, sumY, unit, "Сумма", row);
 		} else if (printed) {
 			drawCenteredLines(g, List.of(priceText(product)), font, columnX, columnW, sumY);
 		}
 		if (weight) {
 			BlankRow row = blankRow(g, font, columnX, columnW, unit, sum, true);
-			drawBlankField(g, font, weightY, unit, "Вес", "кг", row);
+			drawBlankField(g, font, weightY, unit, "Вес", row);
 		}
 	}
 
