@@ -188,15 +188,18 @@ public class OrderService {
             double count = row[3] instanceof Number number ? number.doubleValue() : 0;
             OrderStatus status = (OrderStatus) row[4];
             SummaryAcc acc = grouped.computeIfAbsent(productName, name -> new SummaryAcc(createdCount));
-            acc.orderedCount += count;
+            acc.orderedCount += Math.round(count * 10) / 10.0;
             if (status == OrderStatus.DELIVERY) {
-                acc.consumers.put(consumerName, count);
+                if (acc.consumers.containsKey(consumerName))
+                    acc.consumers.put(consumerName, Math.round((acc.consumers.get(consumerName) + count) * 10) / 10.0);
+                else
+                    acc.consumers.put(consumerName, Math.round(count * 10) / 10.0);
             }
         }
         List<DeliverySummaryItem> res = new ArrayList<>();
         for (Map.Entry<String, SummaryAcc> entry : grouped.entrySet()) {
             SummaryAcc acc = entry.getValue();
-            res.add(new DeliverySummaryItem(entry.getKey(), acc.createdCount, (int) acc.orderedCount, acc.consumers));
+            res.add(new DeliverySummaryItem(entry.getKey(), acc.createdCount, acc.orderedCount, acc.consumers));
         }
 		log.info("Получение сводки доставки");
         return res;
