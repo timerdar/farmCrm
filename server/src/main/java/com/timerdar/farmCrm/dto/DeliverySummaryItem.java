@@ -11,6 +11,6 @@ import java.util.Map;
 public class DeliverySummaryItem {
     private String productName;
     private int createdCount;
-    private int orderedCount;
+    private Double orderedCount;
 	private Map<String, Double> consumers;
 }
